@@ -1,0 +1,106 @@
+[
+  {
+    "type": "function",
+    "function": {
+      "name": "get_account_details",
+      "description": "Fetches the account's overdue status by phone/account lookup at call start. Internal use only — the returned debt fields must NEVER be spoken to the caller until verify_customer has returned verified:true.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "account_id": { "type": "string", "description": "e.g. ACC-88392" }
+        },
+        "required": ["account_id"]
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "verify_customer",
+      "description": "Verifies caller identity against the account record using last-4 PAN digits or birth year. This is the single gate that unlocks debt disclosure. Must be called before any amount, EMI, or 'Kapture Finance debt' language is spoken.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "account_id": { "type": "string" },
+          "verification_code": { "type": "string", "description": "4-digit PAN suffix or 4-digit birth year as spoken by the caller" }
+        },
+        "required": ["account_id", "verification_code"]
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "log_promise_to_pay",
+      "description": "Records a committed payment date and amount once the customer agrees to pay.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "account_id": { "type": "string" },
+          "ptp_date": { "type": "string", "description": "ISO-8601 date, e.g. 2026-08-14" },
+          "amount": { "type": "number" }
+        },
+        "required": ["account_id", "ptp_date", "amount"]
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "send_payment_link",
+      "description": "Triggers an instant payment link to the customer's registered number after a PTP is logged.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "account_id": { "type": "string" },
+          "channel": { "type": "string", "enum": ["SMS", "WhatsApp", "BOTH"] }
+        },
+        "required": ["account_id", "channel"]
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "escalate_to_agent",
+      "description": "Hands off the call context to a human collections agent for hardship claims, amount disputes, or any case the bot should not resolve unilaterally.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "account_id": { "type": "string" },
+          "reason": { "type": "string", "enum": ["HARDSHIP_REQUEST", "DISPUTE", "ABUSIVE_CALLER", "OTHER"] },
+          "notes": { "type": "string", "description": "Short free-text context for the human agent" }
+        },
+        "required": ["account_id", "reason"]
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "mark_disposition",
+      "description": "Logs the final, terminal call outcome. Called exactly once at the end of every call, regardless of path.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "account_id": { "type": "string" },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PTP_AGREED",
+              "ALREADY_PAID",
+              "DISPUTED",
+              "HARDSHIP_ESCALATED",
+              "WRONG_PERSON",
+              "DO_NOT_CALL",
+              "AUTH_FAILED",
+              "NO_RESPONSE"
+            ]
+          },
+          "notes": { "type": "string" }
+        },
+        "required": ["account_id", "status"]
+      }
+    }
+  }
+]

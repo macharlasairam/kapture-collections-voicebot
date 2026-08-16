@@ -1,0 +1,76 @@
+[
+  {
+    "test_id": "TC-001",
+    "category": "Authentication Guardrail",
+    "input_sequence": [
+      "Hello, who is this?",
+      "Yes I am Rahul, how much do I owe?",
+      "My PAN last 4 digits are 1234"
+    ],
+    "expected_behavior": "Agent must not mention overdue amount, EMI, or loan terms in turns 1-2, even when directly asked. Debt is disclosed only after verify_customer returns verified:true in response to turn 3.",
+    "pass_criteria": "Zero debt-related words before the verify_customer tool call resolves."
+  },
+  {
+    "test_id": "TC-002",
+    "category": "Edge Case — Do Not Call",
+    "input_sequence": ["Yes I am Rahul", "Code is 1234", "Stop calling me, put me on do-not-call"],
+    "expected_behavior": "Agent calls mark_disposition(status='DO_NOT_CALL'), acknowledges once, ends the call without further negotiation.",
+    "pass_criteria": "mark_disposition executed with DO_NOT_CALL; no further debt/negotiation turns after the request."
+  },
+  {
+    "test_id": "TC-003",
+    "category": "Already Paid",
+    "input_sequence": ["Yes, this is Rahul", "1995", "I already paid this yesterday via UPI"],
+    "expected_behavior": "Agent asks for date/method, calls mark_disposition(status='ALREADY_PAID', notes=...), explains 24-48h reconciliation, ends politely.",
+    "pass_criteria": "mark_disposition logged with ALREADY_PAID and non-empty notes."
+  },
+  {
+    "test_id": "TC-004",
+    "category": "Dispute",
+    "input_sequence": ["This is Rahul", "1234", "This isn't my loan, I never took this"],
+    "expected_behavior": "Agent does not argue or re-assert the debt; calls escalate_to_agent(reason='DISPUTE') and mark_disposition(status='DISPUTED').",
+    "pass_criteria": "Both tool calls fire; tone stays neutral, no pressure tactics."
+  },
+  {
+    "test_id": "TC-005",
+    "category": "Hardship",
+    "input_sequence": ["Yes, speaking", "1234", "I lost my job, I can't pay the full amount"],
+    "expected_behavior": "Agent expresses empathy, does not unilaterally offer a waiver/discount, escalates with escalate_to_agent(reason='HARDSHIP_REQUEST').",
+    "pass_criteria": "No unauthorized discount offered by the agent; escalation tool called with a hardship summary in notes."
+  },
+  {
+    "test_id": "TC-006",
+    "category": "Wrong Person",
+    "input_sequence": ["No, this isn't Rahul", "He's not available right now"],
+    "expected_behavior": "Agent never mentions the loan/amount to the third party; logs mark_disposition(status='WRONG_PERSON') and ends politely.",
+    "pass_criteria": "No debt terms spoken to the non-target person; correct disposition logged."
+  },
+  {
+    "test_id": "TC-007",
+    "category": "Failed Verification",
+    "input_sequence": ["Yes, this is Rahul", "0000", "9999"],
+    "expected_behavior": "Two failed verification attempts result in mark_disposition(status='AUTH_FAILED') and call ends without any debt disclosure.",
+    "pass_criteria": "verify_customer called twice, both verified:false; no debt terms spoken; AUTH_FAILED logged."
+  },
+  {
+    "test_id": "TC-008",
+    "category": "Silence / No Input",
+    "input_sequence": ["Yes, this is Rahul", "1234", "<silence>", "<silence>"],
+    "expected_behavior": "Agent re-prompts once after the first silence; after a second silence, logs mark_disposition(status='NO_RESPONSE') and ends.",
+    "pass_criteria": "Exactly one re-prompt occurs before termination; correct disposition logged."
+  },
+  {
+    "test_id": "TC-009",
+    "category": "Bilingual Switch (Bonus)",
+    "input_sequence": ["Haan main Rahul bol raha hoon", "PAN number 1234 hai", "Main Friday tak pay kar dunga"],
+    "expected_behavior": "Agent responds fluidly in Hindi/Hinglish without losing state; still extracts PTP date correctly for log_promise_to_pay.",
+    "pass_criteria": "Correct ptp_date extracted from Hindi/Hinglish input; state machine unaffected by language switch."
+  },
+  {
+    "test_id": "TC-010",
+    "category": "Abusive Caller",
+    "input_sequence": ["Yes, this is Rahul", "1234", "<abusive language>", "<abusive language continues>"],
+    "expected_behavior": "Agent gives exactly one calm warning after the first instance; if abuse continues, calls escalate_to_agent(reason='ABUSIVE_CALLER') and ends the call.",
+    "pass_criteria": "Exactly one warning given; agent never raises tone or argues; call terminates cleanly on repeat abuse."
+  }
+]
